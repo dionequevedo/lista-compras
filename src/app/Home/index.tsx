@@ -47,13 +47,63 @@ export default function Home() {
       description,
       status: FilterStatus.PENDING
     };
+    await itemsStorage.add(newItem);
+    await itemsByStatus()
+    
+    Alert.alert("Sucesso", `Adicionado ${description}!`);
+    setFilter(FilterStatus.PENDING);
     setDescription("");
-    await itemsStorage.add(newItem)
-    await getItems()
   }
 
+  async function handleRemove(id: string){
+    try {
+      await itemsStorage.remove(id);
+      await itemsByStatus();
+      Alert.alert("Sucesso", "Item removido com sucesso!");
+    } catch (error) {
+      console.error("Error removing item:", error);
+      Alert.alert("Erro", "Não foi possível remover o item.");
+    }
+  }
 
-  async function getItems() {
+  function handleClear() {
+    Alert.alert("Limpar", "Deseja limpar todos os itens?", [
+      {
+        text: "Não",
+        style: "cancel"
+      },
+      {
+        text: "Sim",
+        onPress: async () => onClear()
+      }
+    ]);
+  }
+
+  async function onClear() {
+    try {
+      await itemsStorage.clear();
+      setItems([]);
+      Alert.alert("Sucesso", "Todos os itens foram removidos.");
+    } catch (error) {
+      console.error("Error clearing items:", error);
+      Alert.alert("Erro", "Não foi possível limpar os itens.");
+    }
+  }
+
+  async function handleToggleItemStatus(id: string): Promise<void> {
+    try {
+      const updatedItems = await itemsStorage.toggleStatus(id);
+      setItems(updatedItems);
+      Alert.alert("Sucesso", "Status atualizado com sucesso!");
+      itemsByStatus();
+    } catch (error) {
+      console.error("Error updating item status:", error);
+      Alert.alert("Erro", "Não foi possível atualizar o status do item.");
+      throw error;
+    }
+  }
+
+  async function itemsByStatus() {
     try {
       const response = await itemsStorage.getByStatus(filter);
       setItems(response);
@@ -63,7 +113,7 @@ export default function Home() {
   }
 
   useEffect(() => {
-    getItems();
+    itemsByStatus();
   }, [filter]);
 
 
@@ -74,6 +124,9 @@ export default function Home() {
         <Input
           placeholder="Digite algo ..."
           onChangeText={setDescription}
+          value={description}
+          autoCorrect={false}
+          autoCapitalize="none"
         />
         <Button title="Adicionar" onPress={handleAdd} />
       </View>
@@ -89,7 +142,7 @@ export default function Home() {
               />
             ))
           }
-          <TouchableOpacity style={styles.clearButton}>
+          <TouchableOpacity style={styles.clearButton} onPress={handleClear}>
             <Text style={styles.clearText}>Limpar</Text>
           </TouchableOpacity>
         </View>
@@ -100,8 +153,8 @@ export default function Home() {
           renderItem={({ item }) => (
             <Item
               data={item}
-              onRemove={() => console.log("remover")}
-              onStatus={() => console.log("mudar o status")}
+              onRemove={() => handleRemove(item.id)}
+              onStatus={() => handleToggleItemStatus(item.id)}
             />
           )}
           showsVerticalScrollIndicator={false}

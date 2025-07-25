@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { FilterStatus } from "../types/FilterStatus";
+import { Item } from "@components/Item";
 
 const ITEMS_STORAGE_KEY = "@comprar:items";
 
@@ -44,8 +45,46 @@ async function add(newItem: ItemStorage): Promise<ItemStorage[]>{
     return updateItems
 }
 
+async function remove(id:string): Promise<void>{
+    const items = await get()
+    const updateItems = items.filter((Item) => Item.id !== id)
+
+    await save(updateItems)
+}
+
+async function clear(): Promise<void>   {
+    try {
+        await AsyncStorage.removeItem(ITEMS_STORAGE_KEY);
+    } catch (error) {
+        throw new Error("ITEMS_CLEAR: " + error);
+    }
+}
+
+async function toggleStatus(id: string): Promise<ItemStorage[]> {
+    const items = await get();
+    const itemIndex = items.findIndex(item => item.id === id);
+
+    if (itemIndex === -1) {
+        throw new Error("Item not found");
+    }
+
+    const updatedItem = {
+        ...items[itemIndex],
+        status: items[itemIndex].status === FilterStatus.PENDING ? FilterStatus.DONE : FilterStatus.PENDING
+    };
+
+    const updatedItems = [...items];
+    updatedItems[itemIndex] = updatedItem;
+
+    await save(updatedItems);
+    return updatedItems;
+}
+
 export const itemsStorage = {
     get,
     getByStatus,
-    add
-    }
+    add,
+    remove,
+    clear,
+    toggleStatus,
+};
